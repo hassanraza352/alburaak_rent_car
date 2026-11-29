@@ -7,6 +7,7 @@ import Dashboard from "./admin/Dashboard.jsx";
 import Cars from "./admin/Cars.jsx";
 import Bookings from "./admin/Bookings.jsx";
 // import Settings from "./admin/Settings.jsx";
+import ScrollToTop from "../scroll.jsx";
 import { isLoggedIn } from "./lib/auth.js";
 
 function RequireAuth({ children }) {
@@ -16,6 +17,7 @@ function RequireAuth({ children }) {
 export default function App() {
   return (
     <BrowserRouter>
+     <ScrollToTop />
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/car/:id" element={<CarPage />} />
