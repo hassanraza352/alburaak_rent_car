@@ -107,7 +107,11 @@ export default function Home() {
       const message = `Assalamualaikum Al Buraak! I submitted booking request ${saved.bookingId}.
 Name: ${customerName}
 Phone: ${phone}
-Email: ${email || "Not provided"}
+Email: ${
+  email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+    ? email.trim()
+    : "Not provided"
+}
 Car: ${car.name}
 Color: ${car.color || "Not specified"}
 Type: ${type}
