@@ -17,6 +17,7 @@ const START_YEAR = TODAY_DATE.getFullYear();
 const START_MONTH = TODAY_DATE.getMonth();
 const MAX_MONTHS = 12;
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const PICKUP_LOCATION = "Lahore";
 
 // Social URLs bina "https://" ke save ho jayen to unhe theek karta hai.
 const normalizeUrl = (url) => {
@@ -40,7 +41,7 @@ export default function CarPage() {
     customerName: "",
     phone: "",
     email: "",
-    pickupLocation: "",
+    pickupLocation: PICKUP_LOCATION,
   });
 
   const updateCustomer = (key) => (e) =>
@@ -214,19 +215,14 @@ export default function CarPage() {
       customerName,
       phone,
       email,
-      pickupLocation,
     } = customerDetails;
 
-    if (
-      !customerName.trim() ||
-      !phone.trim() ||
-      !pickupLocation.trim()
-    ) {
-      window.alert(
-        "Please fill in your name, phone number and pickup location."
-      );
+    if (!customerName.trim() || !phone.trim()) {
+      window.alert("Please fill in your name and phone number.");
       return;
     }
+
+    const pickupLocation = PICKUP_LOCATION;
 
     const whatsappWindow = window.open("_blank");
 
@@ -561,9 +557,9 @@ Please confirm availability and final quote.`;
                 Pickup location
                 <input
                   type="text"
-                  value={customerDetails.pickupLocation}
-                  onChange={updateCustomer("pickupLocation")}
-                  placeholder="Area / address"
+                  value={PICKUP_LOCATION}
+                  readOnly
+                  placeholder="Lahore"
                   required
                 />
               </label>

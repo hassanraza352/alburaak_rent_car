@@ -25,7 +25,7 @@ export default function Home() {
     customerName: "",
     phone: "",
     email: "",
-    pickupLocation: "",
+    pickupLocation: "Lahore",
   });
 
   const updateCustomer = (key) => (e) =>
@@ -420,8 +420,8 @@ Please confirm availability and final quote. Thank you so much.`;
               <input
                 type="text"
                 value={customerDetails.pickupLocation}
-                onChange={updateCustomer("pickupLocation")}
-                placeholder="Area / address in Lahore"
+                readOnly
+                placeholder="Lahore"
                 required
               />
             </label>
@@ -493,7 +493,7 @@ Please confirm availability and final quote. Thank you so much.`;
         <p className="wa-note">
           Prefer to talk first? WhatsApp us on{" "}
           <a href={`https://wa.me/${String(settings.whatsapp || WA).replace(/\D/g, "")}`}>
-            {settings.phone || "+92 319 4196426"}
+            {settings.phone || "+92 313 044 6260"}
           </a>
         </p>
       </div>
@@ -597,7 +597,7 @@ Please confirm availability and final quote. Thank you so much.`;
           </div>
           <div className="loc">
             <div className="map" aria-label="Al Buraak office map">
-              <iframe
+              {/* <iframe
                 title="Al Buraak office location"
                 width="100%"
                 height="400"
@@ -612,7 +612,7 @@ Please confirm availability and final quote. Thank you so much.`;
                     ? `${settings.latitude},${settings.longitude}`
                     : encodeURIComponent(settings.mapLocation || settings.address || "Lahore, Pakistan")
                 }&output=embed`}
-              ></iframe>
+              ></iframe> */}
               <div className="map-badge">
                 {settings.mapLocation || settings.city || "Lahore, Pakistan"}
               </div>
