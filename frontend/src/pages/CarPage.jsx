@@ -26,6 +26,15 @@ const normalizeUrl = (url) => {
   return /^https?:\/\//i.test(u) ? u : `https://${u}`;
 };
 
+// Pakistani mobile number: 03xx xxxxxxx, +92 3xx xxxxxxx ya 92 3xx xxxxxxx
+const isValidPhone = (value) => {
+  const cleaned = String(value || "").replace(/[\s\-()]/g, "");
+  return /^(?:\+?92|0)3\d{9}$/.test(cleaned);
+};
+
+const isValidEmail = (value) =>
+  /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value || "").trim());
+
 export default function CarPage() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -211,26 +220,40 @@ export default function CarPage() {
   const total = price * days;
 
   const startBooking = async () => {
-    const {
-      customerName,
-      phone,
-      email,
-    } = customerDetails;
+    const { customerName, phone, email } = customerDetails;
 
-    if (!customerName.trim() || !phone.trim()) {
-      window.alert("Please fill in your name and phone number.");
+    // Validation: koi bhi galat ho to alert, aur booking/WhatsApp kuch nahi hoga.
+    if (!customerName.trim()) {
+      window.alert("Please enter your full name.");
+      return;
+    }
+
+    if (!isValidPhone(phone)) {
+      window.alert(
+        "Please enter a valid mobile number, e.g. 03xx xxxxxxx or +92 3xx xxxxxxx."
+      );
+      return;
+    }
+
+    if (email.trim() && !isValidEmail(email)) {
+      window.alert(
+        "Please enter a valid email address, or leave the email field empty."
+      );
       return;
     }
 
     const pickupLocation = PICKUP_LOCATION;
+    const cleanPhone = phone.trim();
+    const cleanEmail = email.trim();
 
+    // Popup ko user ke click ke foran khola jata hai, warna browser block kar deta hai.
     const whatsappWindow = window.open("_blank");
 
     try {
       const saved = await api.createBooking({
-        customerName,
-        phone,
-        email,
+        customerName: customerName.trim(),
+        phone: cleanPhone,
+        email: cleanEmail,
         carId: car.id,
         rentalType: type,
         pickupDate: range.from,
@@ -238,14 +261,10 @@ export default function CarPage() {
         pickupLocation,
       });
 
-    const message = `Assalamualaikum Al Buraak! I submitted booking request ${saved.bookingId}.
-Name: ${customerName}
-Phone: ${phone}
-Email: ${
-  email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
-    ? email.trim()
-    : "Not provided"
-}
+      const message = `Assalamualaikum Al Buraak! I submitted booking request ${saved.bookingId}.
+Name: ${customerName.trim()}
+Phone: ${cleanPhone}
+Email: ${cleanEmail || "Not provided"}
 Car: ${car.name}
 Color: ${car.color || "Not specified"}
 Type: ${self ? "Self drive" : "With driver"}
@@ -253,6 +272,7 @@ Pickup: ${range.from}
 Return: ${range.to}
 Location: ${pickupLocation}
 Please confirm availability and final quote.`;
+
       const whatsappNumber = String(
         settings.whatsapp || "923130446260"
       ).replace(/\D/g, "");

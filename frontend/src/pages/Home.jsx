@@ -5,6 +5,16 @@ import { api } from "../lib/api.js";
 
 const TODAY = iso(new Date());
 const photo = (c) => c.img || "/images/car.jpg";
+const PICKUP_LOCATION = "Lahore";
+
+// Pakistani mobile number: 03xx xxxxxxx, +92 3xx xxxxxxx ya 92 3xx xxxxxxx
+const isValidPhone = (value) => {
+  const cleaned = String(value || "").replace(/[\s\-()]/g, "");
+  return /^(?:\+?92|0)3\d{9}$/.test(cleaned);
+};
+
+const isValidEmail = (value) =>
+  /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value || "").trim());
 
 export default function Home() {
   const [cars, setCars] = useState(loadCars);
@@ -25,7 +35,6 @@ export default function Home() {
     customerName: "",
     phone: "",
     email: "",
-    pickupLocation: "Lahore",
   });
 
   const updateCustomer = (key) => (e) =>
@@ -80,44 +89,59 @@ export default function Home() {
   const startBooking = async (car, rentalType) => {
     if (!car) return;
 
-    const { customerName, phone, email, pickupLocation } = customerDetails;
+    const { customerName, phone, email } = customerDetails;
 
-    if (!customerName.trim() || !phone.trim() || !pickupLocation.trim()) {
-      window.alert("Please fill in your name, phone number and pickup location above.");
+    // Validation: koi bhi galat ho to alert, aur booking/WhatsApp kuch nahi hoga.
+    if (!customerName.trim()) {
+      window.alert("Please enter your full name.");
       return;
     }
+
+    if (!isValidPhone(phone)) {
+      window.alert(
+        "Please enter a valid mobile number, e.g. 03xx xxxxxxx or +92 3xx xxxxxxx."
+      );
+      return;
+    }
+
+    if (email.trim() && !isValidEmail(email)) {
+      window.alert(
+        "Please enter a valid email address, or leave the email field empty."
+      );
+      return;
+    }
+
+    const cleanName = customerName.trim();
+    const cleanPhone = phone.trim();
+    const cleanEmail = email.trim();
 
     // Popup ko user ke click ke foran khola jata hai, warna browser block kar deta hai.
     const whatsappWindow = window.open("about:blank", "_blank");
 
     try {
       const saved = await api.createBooking({
-        customerName,
-        phone,
-        email,
+        customerName: cleanName,
+        phone: cleanPhone,
+        email: cleanEmail,
         carId: car.id,
         rentalType,
         pickupDate: range.from,
         returnDate: range.to,
-        pickupLocation,
+        pickupLocation: PICKUP_LOCATION,
       });
 
       const type = rentalType === "self" ? "Self drive" : "With driver";
 
       const message = `Assalamualaikum Al Buraak! I submitted booking request ${saved.bookingId}.
-Name: ${customerName}
-Phone: ${phone}
-Email: ${
-  email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
-    ? email.trim()
-    : "Not provided"
-}
+Name: ${cleanName}
+Phone: ${cleanPhone}
+Email: ${cleanEmail || "Not provided"}
 Car: ${car.name}
 Color: ${car.color || "Not specified"}
 Type: ${type}
 Pickup: ${range.from}
 Return: ${range.to}
-Location: ${pickupLocation}
+Location: ${PICKUP_LOCATION}
 Please confirm availability and final quote. Thank you so much.`;
 
       const whatsappNumber = String(settings.whatsapp || WA).replace(/\D/g, "");
@@ -419,7 +443,7 @@ Please confirm availability and final quote. Thank you so much.`;
               Pickup location
               <input
                 type="text"
-                value={customerDetails.pickupLocation}
+                value={PICKUP_LOCATION}
                 readOnly
                 placeholder="Lahore"
                 required
