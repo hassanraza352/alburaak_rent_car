@@ -10,7 +10,14 @@ export default function Bookings() {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [note, setNote] = useState('');
+
+  const [blocking, setBlocking] = useState(false);
+  const [removingKey, setRemovingKey] = useState('');
   const [busyId, setBusyId] = useState('');
+  const [deletingId, setDeletingId] = useState('');
+
+  // Koi bhi action chal raha ho to page ke baaqi action buttons disable rahen.
+  const isBusy = blocking || !!removingKey || !!busyId || !!deletingId;
 
   const t = todayISO();
 
@@ -20,6 +27,7 @@ export default function Bookings() {
 
   const add = async (e) => {
     e.preventDefault();
+    if (isBusy) return;
 
     const car = cars.find((c) => String(c.id) === String(carId));
 
@@ -39,28 +47,42 @@ export default function Bookings() {
         : c
     );
 
-    if (await commit(next)) {
-      setFrom('');
-      setTo('');
-      setNote('');
-      notify('Dates blocked on website');
+    try {
+      setBlocking(true);
+      if (await commit(next)) {
+        setFrom('');
+        setTo('');
+        setNote('');
+        notify('Dates blocked on website');
+      }
+    } finally {
+      setBlocking(false);
     }
   };
 
   const removeBlocked = async (car, idx) => {
+    if (isBusy) return;
     if (!confirm('Remove these blocked dates?')) return;
 
+    const key = `${car.id}-${idx}`;
     const next = cars.map((c) =>
       c.id === car.id
         ? { ...c, booked: c.booked.filter((_, i) => i !== idx) }
         : c
     );
 
-    if (await commit(next)) notify('Blocked dates removed');
+    try {
+      setRemovingKey(key);
+      if (await commit(next)) notify('Blocked dates removed');
+    } finally {
+      setRemovingKey('');
+    }
   };
 
   // Status update. Agar status "Completed" ho to booking delete bhi ho jati hai.
   const update = async (id, patch) => {
+    if (isBusy) return;
+
     setBusyId(id);
     try {
       await api.updateBooking(id, patch);
@@ -81,14 +103,18 @@ export default function Bookings() {
   };
 
   const remove = async (id) => {
+    if (isBusy) return;
     if (!confirm('Delete this booking request permanently?')) return;
 
     try {
+      setDeletingId(id);
       await api.deleteBooking(id);
       await refresh();
       notify('Booking deleted');
     } catch (e) {
       notify(e.message, 'err');
+    } finally {
+      setDeletingId('');
     }
   };
 
@@ -101,7 +127,11 @@ export default function Bookings() {
         <form className="form-row" onSubmit={add}>
           <label>
             Car
-            <select value={carId} onChange={(e) => setCarId(e.target.value)}>
+            <select
+              value={carId}
+              onChange={(e) => setCarId(e.target.value)}
+              disabled={isBusy}
+            >
               {cars.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}{c.color ? `(${c.color})` : ''}
@@ -115,6 +145,7 @@ export default function Bookings() {
               type="date"
               required
               value={from}
+              disabled={isBusy}
               onChange={(e) => setFrom(e.target.value)}
             />
           </label>
@@ -124,6 +155,7 @@ export default function Bookings() {
               type="date"
               required
               value={to}
+              disabled={isBusy}
               onChange={(e) => setTo(e.target.value)}
             />
           </label>
@@ -133,11 +165,12 @@ export default function Bookings() {
               type="text"
               placeholder="Name or phone"
               value={note}
+              disabled={isBusy}
               onChange={(e) => setNote(e.target.value)}
             />
           </label>
-          <button className="btn btn-red" type="submit">
-            Block dates
+          <button className="btn btn-red" type="submit" disabled={isBusy}>
+            {blocking ? 'Blocking...' : 'Block dates'}
           </button>
         </form>
       </div>
@@ -159,31 +192,36 @@ export default function Bookings() {
               </tr>
             </thead>
             <tbody>
-              {blocked.map(({ car, b, i }) => (
-                <tr
-                  key={`${car.id}-${i}-${b[0]}`}
-                  className={b[1] < t ? 'past' : ''}
-                >
-                  <td>
-                    <b>
-                      {car.name}{car.color ? `(${car.color})` : ''}
-                    </b>
-                  </td>
-                  <td>{fmtDate(b[0])}</td>
-                  <td>{fmtDate(b[1])}</td>
-                  <td>{nights(b[0], b[1])} day(s)</td>
-                  <td>{b[2] || '—'}</td>
-                  <td className="actions">
-                    <button
-                      className="btn-sm danger"
-                      type="button"
-                      onClick={() => removeBlocked(car, i)}
-                    >
-                      Remove
-                    </button>
-                  </td>
-                </tr>
-              ))}
+              {blocked.map(({ car, b, i }) => {
+                const key = `${car.id}-${i}`;
+
+                return (
+                  <tr
+                    key={`${key}-${b[0]}`}
+                    className={b[1] < t ? 'past' : ''}
+                  >
+                    <td>
+                      <b>
+                        {car.name}{car.color ? `(${car.color})` : ''}
+                      </b>
+                    </td>
+                    <td>{fmtDate(b[0])}</td>
+                    <td>{fmtDate(b[1])}</td>
+                    <td>{nights(b[0], b[1])} day(s)</td>
+                    <td>{b[2] || '—'}</td>
+                    <td className="actions">
+                      <button
+                        className="btn-sm danger"
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => removeBlocked(car, i)}
+                      >
+                        {removingKey === key ? 'Removing...' : 'Remove'}
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
               {blocked.length === 0 && (
                 <tr>
                   <td colSpan={6} className="empty">
@@ -259,7 +297,7 @@ export default function Bookings() {
                     <select
                       aria-label="Booking status"
                       value={b.status}
-                      disabled={busyId === b._id}
+                      disabled={isBusy}
                       onChange={(e) => update(b._id, { status: e.target.value })}
                     >
                       <option>Pending</option>
@@ -267,12 +305,14 @@ export default function Bookings() {
                       <option>Completed</option>
                       <option>Cancelled</option>
                     </select>
+                    {busyId === b._id && <small>Updating...</small>}
                     <button
                       className="btn-sm danger"
                       type="button"
+                      disabled={isBusy}
                       onClick={() => remove(b._id)}
                     >
-                      Delete
+                      {deletingId === b._id ? 'Deleting...' : 'Delete'}
                     </button>
                   </td>
                 </tr>

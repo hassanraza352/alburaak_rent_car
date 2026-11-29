@@ -23,6 +23,7 @@ export default function Cars() {
   const [search, setSearch] = useState("");
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState(null);
+  const [deletingId, setDeletingId] = useState(null);
 
   const q = search.trim().toLowerCase();
 
@@ -40,13 +41,19 @@ export default function Cars() {
     setFormOpen(true);
   };
 
-  const remove = (car) => {
+  const remove = async (car) => {
+    if (deletingId !== null) return;
+
     if (!confirm(`Delete ${car.name}? Its bookings will be removed too.`))
       return;
 
-    commit(cars.filter((c) => c.id !== car.id)).then((ok) => {
+    try {
+      setDeletingId(car.id);
+      const ok = await commit(cars.filter((c) => c.id !== car.id));
       if (ok) notify("Car deleted");
-    });
+    } finally {
+      setDeletingId(null);
+    }
   };
 
   const saveCar = async (data) => {
@@ -105,6 +112,7 @@ export default function Cars() {
             <tbody>
               {list.map((c) => {
                 const st = statusToday(c);
+                const isDeleting = deletingId === c.id;
 
                 return (
                   <tr key={c.id}>
@@ -142,6 +150,7 @@ export default function Cars() {
                       <button
                         className="btn-sm"
                         type="button"
+                        disabled={deletingId !== null}
                         onClick={() => openEdit(c)}
                       >
                         Edit
@@ -150,9 +159,10 @@ export default function Cars() {
                       <button
                         className="btn-sm danger"
                         type="button"
+                        disabled={deletingId !== null}
                         onClick={() => remove(c)}
                       >
-                        Delete
+                        {isDeleting ? "Deleting..." : "Delete"}
                       </button>
                     </td>
                   </tr>
