@@ -221,6 +221,7 @@ function CarForm({ car, onCancel, onSave, notify }) {
   });
 
   const [uploading, setUploading] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     dialogRef.current?.showModal();
@@ -306,11 +307,11 @@ function CarForm({ car, onCancel, onSave, notify }) {
     setImages((prev) => prev.filter((_, i) => i !== index));
   };
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault();
 
-    if (uploading) {
-      return notify("Please wait for image uploads to finish", "err");
+    if (uploading || saving) {
+      return notify("Please wait for the current action to finish", "err");
     }
 
     const data = {
@@ -346,7 +347,12 @@ function CarForm({ car, onCancel, onSave, notify }) {
       return notify("Check the seats and bags values", "err");
     }
 
-    onSave(data);
+    try {
+      setSaving(true);
+      await onSave(data);
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -445,7 +451,7 @@ function CarForm({ car, onCancel, onSave, notify }) {
                     <button
                       type="button"
                       className="btn-sm danger"
-                      disabled={uploading}
+                      disabled={uploading || saving}
                       onClick={() => removeImage(index)}
                       style={{
                         width: "100%",
@@ -480,11 +486,11 @@ function CarForm({ car, onCancel, onSave, notify }) {
               style={{
                 display: "inline-block",
                 cursor:
-                  images.length >= MAX_IMAGES || uploading
+                  images.length >= MAX_IMAGES || uploading || saving
                     ? "not-allowed"
                     : "pointer",
                 opacity:
-                  images.length >= MAX_IMAGES || uploading
+                  images.length >= MAX_IMAGES || uploading || saving
                     ? 0.5
                     : 1,
               }}
@@ -497,7 +503,7 @@ function CarForm({ car, onCancel, onSave, notify }) {
                 multiple
                 hidden
                 disabled={
-                  uploading || images.length >= MAX_IMAGES
+                  uploading || saving || images.length >= MAX_IMAGES
                 }
                 onChange={pickPhotos}
               />
@@ -637,7 +643,7 @@ function CarForm({ car, onCancel, onSave, notify }) {
           <button
             className="btn btn-ghost"
             type="button"
-            disabled={uploading}
+            disabled={uploading || saving}
             onClick={() => dialogRef.current.close()}
           >
             Cancel
@@ -646,9 +652,13 @@ function CarForm({ car, onCancel, onSave, notify }) {
           <button
             className="btn btn-red"
             type="submit"
-            disabled={uploading}
+            disabled={uploading || saving}
           >
-            {uploading ? "Uploading..." : "Save car"}
+            {saving
+              ? "Saving..."
+              : uploading
+              ? "Uploading..."
+              : "Save car"}
           </button>
         </div>
       </form>
