@@ -151,7 +151,7 @@ html{scroll-behavior:smooth;scroll-padding-top:84px;-webkit-text-size-adjust:100
 .site .field select{width:100%}
 .site .chips{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}
 .site .strip{background:var(--white);border-bottom:1px solid var(--grey-2)}
-.site .strip-in{display:grid;grid-template-columns:repeat(4,1fr);margin-top:-36px;position:relative;background:var(--white);border-radius:var(--r);box-shadow:var(--sh);padding:16px 8px}
+.site .strip-in{display:grid;grid-template-columns:repeat(3,1fr);margin-top:-36px;position:relative;background:var(--white);border-radius:var(--r);box-shadow:var(--sh);padding:16px 8px}
 .site .strip-in>div{text-align:center;padding:4px 8px;border-right:1px solid var(--grey-2)}
 .site .strip-in>div:last-child{border:0}
 .site .strip-in b{display:block;font-family:var(--serif);font-style:italic;font-size:22px;color:var(--ink)}
@@ -376,6 +376,7 @@ html{scroll-behavior:smooth;scroll-padding-top:84px;-webkit-text-size-adjust:100
 .site .steps{grid-template-columns:1fr 1fr}
 .site .strip-in{grid-template-columns:1fr 1fr;row-gap:12px}
 .site .strip-in>div:nth-child(2){border-right:0}
+.site .strip-in>div:last-child{grid-column:1/-1;border:0}
 .site .foot-in{grid-template-columns:1fr 1fr}
 .site .hero-card{display:none}
 .site .cars{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -420,7 +421,9 @@ html{scroll-behavior:smooth;scroll-padding-top:84px;-webkit-text-size-adjust:100
 .site .hero-points li{font-size:13px}
 .site .hero-actions{margin-top:18px;width:100%;gap:8px}
 .site .hero-actions .btn{flex:1 1 auto}
-.site .strip-in{margin-top:-24px;padding:10px 6px}
+.site .strip-in{grid-template-columns:1fr;margin-top:-24px;padding:10px 6px;gap:10px}
+.site .strip-in>div{border-right:0;border-bottom:1px solid var(--grey-2);padding:8px}
+.site .strip-in>div:last-child{border-bottom:0}
 .site .strip-in b{font-size:17px}
 .site .strip-in span{font-size:11px}
 .site .head h2{font-size:22px}
@@ -490,7 +493,7 @@ html{scroll-behavior:smooth;scroll-padding-top:84px;-webkit-text-size-adjust:100
 
 }
 @media (max-width:380px){
-.site .strip-in{grid-template-columns:1fr 1fr}
+.site .strip-in{grid-template-columns:1fr}
 .site .specs{grid-template-columns:1fr}
 .site .chips .btn{width:100%}
 .site .dates-row{grid-template-columns:1fr}

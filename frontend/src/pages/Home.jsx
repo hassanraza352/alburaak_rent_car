@@ -283,7 +283,6 @@ Please confirm availability and final quote. Thank you so much.`;
 
       <section className="strip">
         <div className="wrap strip-in">
-          <div><b>12+</b><span>Cars in Lahore</span></div>
           <div><b>Same day</b><span>Delivery in most areas</span></div>
           <div><b>24/7</b><span>WhatsApp support</span></div>
           <div><b>Fixed</b><span>Daily rate, no hidden fees</span></div>
@@ -652,8 +651,7 @@ Please confirm availability and final quote. Thank you so much.`;
                 <dt>Email</dt>
                 <dd>{settings.email || "alburakautos@gmail.com"}</dd>
                 <dt>Hours</dt>
-                <dd>{settings.openingHours || "Mon to Sat, 9 AM to 7 PM"}</dd>
-              </dl>
+<dd>{settings.openingHours || "Open 24 Hours, 7 Days a Week"}</dd>              </dl>
               <a
                 className="btn btn-black"
                 href={
