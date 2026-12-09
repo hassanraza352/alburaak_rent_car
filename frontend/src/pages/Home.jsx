@@ -326,21 +326,41 @@ Please confirm availability and booking details. Thank you!`;
     }
   };
 
-  // Loader
-  useEffect(() => {
-    const loaderShown = sessionStorage.getItem("loaderShown");
+// Loader: logo aur poora page load hone ke baad hi hide hoga
+useEffect(() => {
+  if (sessionStorage.getItem("loaderShown")) {
+    setLoaderDone(true);
+    return;
+  }
 
-    if (loaderShown) {
-      setLoaderDone(true);
-    } else {
-      const t = setTimeout(() => {
-        setLoaderDone(true);
-        sessionStorage.setItem("loaderShown", "true");
-      }, 1600);
+  // Kam se kam 1.6 second loader dikhe (taake flash na ho)
+  const minTime = new Promise((resolve) => setTimeout(resolve, 1600));
 
-      return () => clearTimeout(t);
-    }
-  }, []);
+  // Poora page (images, styles, scripts) load ho
+  const pageLoaded = new Promise((resolve) => {
+    if (document.readyState === "complete") resolve();
+    else window.addEventListener("load", resolve, { once: true });
+  });
+
+  // Logo ko pehle se download karo, taake loader mein turant dikhe
+  const logoLoaded = new Promise((resolve) => {
+    const img = new Image();
+    img.onload = resolve;
+    img.onerror = resolve; // logo na mile to bhi loader atak na jaye
+    img.src = "/assets/logo.webp";
+  });
+
+  // Safety: agar kuch bahut slow ho to 8 second baad loader khud hide ho jaye
+  const safety = new Promise((resolve) => setTimeout(resolve, 8000));
+
+  Promise.race([
+    Promise.all([minTime, pageLoaded, logoLoaded]),
+    safety,
+  ]).then(() => {
+    setLoaderDone(true);
+    sessionStorage.setItem("loaderShown", "true");
+  });
+}, []);
 
   // Nav shadow on scroll
   useEffect(() => {
