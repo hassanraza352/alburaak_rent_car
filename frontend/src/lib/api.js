@@ -21,6 +21,11 @@ export const api = {
   deleteCar: (id) => request(`/cars/${id}`,{method:'DELETE'}),
   uploadImage: async (file) => {const form=new FormData();form.append('image',file);const result=await request('/cars/upload',{method:'POST',body:form});if(result.url?.startsWith('/'))result.url=`${API_BASE.replace(/\/api$/,'')}${result.url}`;return result;},
   login: (username,password) => request('/auth/login',{method:'POST',body:JSON.stringify({username,password})}),
+  changePassword: (data) =>
+  request('/auth/change-password', {
+    method: 'POST',
+    body: JSON.stringify(data)
+  }),
   getBookings: () => request('/bookings'),
   createBooking: (booking) => request('/bookings',{method:'POST',body:JSON.stringify(booking)}),
   updateBooking: (id,patch) => request(`/bookings/${id}`,{method:'PATCH',body:JSON.stringify(patch)}),

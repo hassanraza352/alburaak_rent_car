@@ -79,7 +79,7 @@ html{scroll-behavior:smooth;scroll-padding-top:84px;-webkit-text-size-adjust:100
   position:relative;
   background:
     linear-gradient(rgba(0,0,0,.72), rgba(0,0,0,.8)),
-    url('/images/car.jpg');
+    url('/images/car.webp');
   background-size:cover;
   background-position:center center;
   background-repeat:no-repeat;
@@ -408,7 +408,7 @@ html{scroll-behavior:smooth;scroll-padding-top:84px;-webkit-text-size-adjust:100
 .site .menu a::after{display:none}
 .site .hero{padding:36px 0 44px;background:
     linear-gradient(rgba(0,0,0,.76), rgba(0,0,0,.86)),
-    url('/images/car.jpg');
+    url('/images/car.webp');
     background-size:cover;
     background-position:60% center}
 .site .hero::after{display:none}
@@ -793,4 +793,365 @@ html{scroll-behavior:smooth;scroll-padding-top:84px;-webkit-text-size-adjust:100
 .cal-btn:disabled {
   opacity: 0.3;
   cursor: not-allowed;
+}
+
+
+/* Category Filter */
+.category-filter {
+  display: inline-flex;
+  align-items: flex-end;
+  flex-shrink: 0;
+  width: fit-content;
+  max-width: 100%;
+}
+
+.category-filter label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #263445;
+}
+
+.category-filter select {
+  width: 180px;
+  height: 42px;
+  padding: 0 12px;
+  border: 1px solid #d7dee7;
+  border-radius: 9px;
+  background: #fff;
+  color: #172536;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  outline: none;
+  box-shadow: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.category-filter select:hover {
+  border-color: #e35b32;
+}
+
+.category-filter select:focus,
+.category-filter select:focus-visible {
+  outline: none;
+  border-color: #e35b32;
+  box-shadow: 0 0 0 2px rgba(227, 91, 50, 0.10);
+}
+
+/* Remove dark border after selection */
+.category-filter select:active {
+  outline: none;
+  box-shadow: none;
+}
+
+/* Tablet */
+@media (max-width: 900px) {
+  .category-filter select {
+    width: 160px;
+  }
+}
+
+/* Mobile */
+@media (max-width: 600px) {
+  .category-filter {
+    width: fit-content;
+    max-width: 100%;
+  }
+
+  .category-filter label {
+    width: auto;
+    font-size: 12px;
+  }
+
+  .category-filter select {
+    width: 145px;
+    height: 38px;
+    padding: 0 9px;
+    font-size: 13px;
+  }
+}
+
+/* Small Mobile */
+@media (max-width: 360px) {
+  .category-filter select {
+    width: 130px;
+    height: 36px;
+    font-size: 12px;
+  }
+}
+
+
+.car-price {
+  text-align: right;
+  min-width: 105px;
+}
+
+.discount-price {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-bottom: 3px;
+}
+
+.old-price {
+  text-decoration: line-through;
+  color: #888;
+  font-size: 13px;
+}
+
+.discount-badge {
+  background: #ffe5e5;
+  color: #d62828;
+  padding: 3px 7px;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.new-price {
+  display: block;
+  color: #d62828;
+  font-size: 19px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+/* Tablet */
+@media (max-width: 768px) {
+  .car-price {
+    min-width: 95px;
+  }
+
+  .old-price {
+    font-size: 12px;
+  }
+
+  .discount-badge {
+    font-size: 10px;
+    padding: 3px 6px;
+  }
+
+  .new-price {
+    font-size: 17px;
+  }
+}
+
+/* Mobile */
+@media (max-width: 480px) {
+  .car-price {
+    min-width: 85px;
+  }
+
+  .discount-price {
+    gap: 4px;
+  }
+
+  .old-price {
+    font-size: 11px;
+  }
+
+  .discount-badge {
+    font-size: 9px;
+    padding: 2px 5px;
+  }
+
+  .new-price {
+    font-size: 16px;
+  }
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* Rental type pricing */
+.seg-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.seg-btn del {
+  color: #888;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.seg-btn strong {
+  color: #d62828;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.seg-btn small {
+  font-size: 12px;
+}
+
+.seg-btn.on strong {
+  color: #d62828;
+}
+
+.seg-btn small {
+  color: inherit;
+}
+
+/* Discount label */
+.seg-btn small:last-child {
+  font-weight: 600;
+}
+
+/* Mobile responsive */
+@media (max-width: 480px) {
+  .seg-btn {
+    gap: 5px;
+    padding: 10px 6px;
+  }
+
+  .seg-btn del {
+    font-size: 11px;
+  }
+
+  .seg-btn strong {
+    font-size: 15px;
+  }
+
+  .seg-btn small {
+    font-size: 10px;
+  }
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* Pricing Table Discount - Separate Styling */
+
+.pricing-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 5px 8px;
+  min-width: 110px;
+}
+
+.pricing-old {
+  color: #888;
+  font-size: 12px;
+  text-decoration: line-through;
+  white-space: nowrap;
+}
+
+.pricing-discount {
+  background: #f8eee7;
+  color: #151515;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 3px 6px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+.pricing-new {
+  color: #b8111f;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.pricing-normal {
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Mobile Responsive */
+@media (max-width: 600px) {
+  .pricing-cell {
+    gap: 4px;
+    min-width: 90px;
+  }
+
+  .pricing-old {
+    font-size: 10px;
+  }
+
+  .pricing-discount {
+    font-size: 9px;
+    padding: 2px 5px;
+  }
+
+  .pricing-new,
+  .pricing-normal {
+    font-size: 12px;
+  }
+}
+
+
+
+.day.booked {
+  background: #dc2626 !important;
+  color: #fff !important;
+  border-color: #dc2626 !important;
+}
+
+
+
+
+.email-book-btn {
+  margin-top: 12px !important;
+  background: #cc0c0c !important;
+  color: #fff !important;
+  border: 1px solid #993131 !important;
+}
+
+.email-book-btn:hover {
+  background: #a50707 !important;
+  border-color: #d92929 !important;
+}
+
+
+
+
+.email-book-btns {
+  margin-top: 12px !important;
+  background: #000000 !important;
+  color: #fff !important;
+  border: 1px solid #000000 !important;
+}
+
+.email-book-btns:hover {
+  background: #9a1010 !important;
+  border-color: #d92929 !important;
 }

@@ -96,6 +96,13 @@ router.post('/', bookingLimiter, async (req, res, next) => {
         new Date(`${pickupDate}T00:00:00`)
       ) / 86400000
     ) + 1;
+    const discount = Math.min(100, Math.max(0, Number(car.discount) || 0));
+
+const originalAmount = dailyRate * days;
+
+const totalAmount = Math.round(
+  originalAmount * (1 - discount / 100)
+);
 
     const booking = await Booking.create({
       customerName,
@@ -109,7 +116,7 @@ router.post('/', bookingLimiter, async (req, res, next) => {
       pickupLocation,
       notes,
       dailyRate,
-      totalAmount: dailyRate * days
+      totalAmount
     });
 
     res.status(201).json(booking);

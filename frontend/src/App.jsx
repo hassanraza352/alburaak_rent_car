@@ -6,9 +6,10 @@ import AdminLayout from "./admin/AdminLayout.jsx";
 import Dashboard from "./admin/Dashboard.jsx";
 import Cars from "./admin/Cars.jsx";
 import Bookings from "./admin/Bookings.jsx";
-// import Settings from "./admin/Settings.jsx";
+// import Settings from "./admin/settings.jsx";
 import ScrollToTop from "../scroll.jsx";
 import { isLoggedIn } from "./lib/auth.js";
+import Settings from './admin/settingspassword';
 
 function RequireAuth({ children }) {
   return isLoggedIn() ? children : <Navigate to="/admin/login" replace />;
@@ -27,6 +28,7 @@ export default function App() {
           <Route path="cars" element={<Cars />} />
           <Route path="bookings" element={<Bookings />} />
           {/* <Route path="settings" element={<Settings />} /> */}
+       <Route path="settings1" element={<Settings />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

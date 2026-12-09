@@ -15,12 +15,22 @@ const carSchema = new mongoose.Schema({
     default: 5
   },
 
-  bags: {
-    type: Number,
-    min: 0,
-    max: 20,
-    default: 2
-  },
+ category: {
+  type: String,
+  enum: [
+    "Honda",
+    "Toyota",
+    "Suzuki",
+    "KIA",
+    "Hyundai",
+    "MG",
+    "Changan",
+    "BMW",
+    "Mercedes",
+    "Other"
+  ],
+  required: true
+},
 
   trans: {
     type: String,
@@ -37,13 +47,13 @@ const carSchema = new mongoose.Schema({
   self: {
     type: Number,
     required: true,
-    min: 1
+    min: 0
   },
 
   driver: {
     type: Number,
     required: true,
-    min: 1
+    min: 0
   },
 
   desc: {
@@ -55,8 +65,13 @@ const carSchema = new mongoose.Schema({
   // Main image (backward compatibility)
   img: {
     type: String,
-    default: '/images/car.jpg'
+    default: '/images/car.webp'
   },
+  // Cloudinary image IDs
+  cloudinaryPublicIds: {
+  type: [String],
+  default: []
+},
 
   // Multiple car images (maximum 4)
   images: {
@@ -84,10 +99,17 @@ const carSchema = new mongoose.Schema({
   isAvailable: {
     type: Boolean,
     default: true
-  }
+  },
+  discount: {
+  type: Number,
+  default: 0,
+  min: 0,
+  max: 100
+},
 
 }, {
   timestamps: true
-});
+},
+);
 
 export default mongoose.model('Car', carSchema);

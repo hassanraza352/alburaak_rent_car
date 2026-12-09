@@ -2,7 +2,7 @@
 
 export const DEFAULT_WA = "923000000000"; // WhatsApp number, digits only with country code
 export const WA = DEFAULT_WA;
-export const DEFAULT_IMG = "/images/car.jpg";
+export const DEFAULT_IMG = "/images/car.webp";
 const STORAGE_KEY = "ab_cars";
 
 // booked: [start, end, note] with YYYY-MM-DD dates. These dates are blocked on the website.

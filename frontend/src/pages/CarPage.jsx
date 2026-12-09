@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   loadCars,
   money,
@@ -19,6 +20,10 @@ const MAX_MONTHS = 12;
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const PICKUP_LOCATION = "Lahore";
 
+// Stable empty values, taake useEffect ke dependencies baar baar na badlein
+const EMPTY_LIST = [];
+const EMPTY_OBJ = {};
+
 // Social URLs bina "https://" ke save ho jayen to unhe theek karta hai.
 const normalizeUrl = (url) => {
   const u = String(url || "").trim();
@@ -26,7 +31,7 @@ const normalizeUrl = (url) => {
   return /^https?:\/\//i.test(u) ? u : `https://${u}`;
 };
 
-// Pakistani mobile number: 03xx xxxxxxx, +92 3xx xxxxxxx ya 92 3xx xxxxxxx
+// Pakistani mobile number validation
 const isValidPhone = (value) => {
   const cleaned = String(value || "").replace(/[\s\-()]/g, "");
   return /^(?:\+?92|0)3\d{9}$/.test(cleaned);
@@ -38,9 +43,23 @@ const isValidEmail = (value) =>
 export default function CarPage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
-  const [cars, setCars] = useState(loadCars);
-  const [settings, setSettings] = useState({});
+  // Cars: cache se turant dikhenge, 5 min tak dobara fetch nahi honge
+  const { data: carsData } = useQuery({
+    queryKey: ["cars"],
+    queryFn: api.getCars,
+    placeholderData: loadCars, // loading ke waqt fallback data
+  });
+  const cars = carsData ?? EMPTY_LIST;
+
+  // Settings: same caching
+  const { data: settingsData } = useQuery({
+    queryKey: ["settings"],
+    queryFn: api.getSettings,
+  });
+  const settings = settingsData ?? EMPTY_OBJ;
+
   const [selectedImage, setSelectedImage] = useState("");
   const [monthOffset, setMonthOffset] = useState(0);
 
@@ -59,48 +78,47 @@ export default function CarPage() {
       [key]: e.target.value,
     }));
 
-  useEffect(() => {
-    api.getCars().then(setCars).catch(() => {});
-    api.getSettings().then(setSettings).catch(() => {});
-  }, []);
-
-  // Home page par jaa kar #fleet section tak smooth scroll karta hai.
+  // Home page par fleet section tak smooth scroll.
   const goToFleet = (e) => {
     e.preventDefault();
     navigate("/");
 
     let tries = 0;
+
     const tryScroll = () => {
       const el = document.getElementById("fleet");
+
       if (el) {
         el.scrollIntoView({ behavior: "smooth", block: "start" });
         return;
       }
+
       if (++tries < 30) setTimeout(tryScroll, 50);
     };
+
     setTimeout(tryScroll, 0);
   };
 
   const car = cars.find((c) => String(c.id) === String(id)) || cars[0];
 
-  // Get all car images, supporting old and new records.
+  // Car images
   const carImages = car
     ? [
         ...new Set([
           ...(Array.isArray(car.images) ? car.images : []),
           ...(car.img ? [car.img] : []),
         ]),
-      ].filter(Boolean).slice(0, 4)
+      ]
+        .filter(Boolean)
+        .slice(0, 4)
     : [];
 
-  const activeImage =
-    carImages.includes(selectedImage)
-      ? selectedImage
-      : carImages[0] || "/images/car.jpg";
+  const activeImage = carImages.includes(selectedImage)
+    ? selectedImage
+    : carImages[0] || "/images/car.webp";
 
   const activeIndex = carImages.indexOf(activeImage);
 
-  // Only show images other than the currently active image.
   const thumbnailImages = carImages.filter(
     (image) => image !== activeImage
   );
@@ -109,7 +127,7 @@ export default function CarPage() {
     setSelectedImage("");
   }, [id]);
 
-  // Change main image.
+  // Change main image
   const changeImage = (index) => {
     if (!carImages.length) return;
 
@@ -119,22 +137,19 @@ export default function CarPage() {
     setSelectedImage(carImages[nextIndex]);
   };
 
-  // Previous image.
   const previousImage = () => {
     changeImage(activeIndex - 1);
   };
 
-  // Next image.
   const nextImage = () => {
     changeImage(activeIndex + 1);
   };
 
-  // Detect swipe start.
+  // Swipe handling
   const handleTouchStart = (e) => {
     touchStartX.current = e.touches[0].clientX;
   };
 
-  // Detect swipe end.
   const handleTouchEnd = (e) => {
     if (touchStartX.current === null) return;
 
@@ -154,7 +169,7 @@ export default function CarPage() {
 
   const [type, setType] = useState("self");
 
-  // Default selection: aaj se aaj tak.
+  // Default dates
   const [fromIn, setFromIn] = useState(TODAY);
   const [toIn, setToIn] = useState(TODAY);
 
@@ -168,7 +183,7 @@ export default function CarPage() {
     else document.title = "Car details | Al Buraak";
   }, [car]);
 
-  // Past dates allow nahi hain. Range sirf aaj ya us ke baad ka ho sakta hai.
+  // Date validation
   const onDate = (which, value) => {
     if (!value) return;
     if (value < TODAY) value = TODAY;
@@ -191,7 +206,7 @@ export default function CarPage() {
           <div className="wrap nav-in">
             <Link to="/" className="brand">
               <img
-                src="/assets/logo.png"
+                src="/assets/logo.webp"
                 alt="Al Buraak logo"
                 className="logo-img"
               />
@@ -210,19 +225,61 @@ export default function CarPage() {
     );
   }
 
+  // Rental availability
+  const selfAvailable = Number(car.self) > 0;
+  const driverAvailable = Number(car.driver) > 0;
+
+  const hasRentalOption = selfAvailable || driverAvailable;
+
+  // Selected option automatically falls back to an available option.
+  const selectedType = selfAvailable
+    ? type === "driver" && driverAvailable
+      ? "driver"
+      : "self"
+    : driverAvailable
+      ? "driver"
+      : "self";
+
+  const self = selectedType === "self";
+
+  // Selected rental type's original price
+  const originalPrice = Number(
+    self ? car.self : car.driver
+  ) || 0;
+
+  // Discount calculation
+  const discount = Math.min(
+    100,
+    Math.max(0, Number(car.discount) || 0)
+  );
+
+  const price = Math.round(
+    originalPrice - (originalPrice * discount) / 100
+  );
+
   const busy = overlaps(car, range.from, range.to);
-  const self = type === "self";
-  const price = self ? car.self : car.driver;
 
   const days =
     (new Date(range.to) - new Date(range.from)) / 86400000 + 1;
 
   const total = price * days;
 
+  // Booking function (WhatsApp)
   const startBooking = async () => {
+    if (!hasRentalOption || originalPrice <= 0) {
+      window.alert("No rental option is available for this car.");
+      return;
+    }
+
+    if (busy) {
+      window.alert(
+        "This car is already booked on some of your selected dates. Please choose other dates."
+      );
+      return;
+    }
+
     const { customerName, phone, email } = customerDetails;
 
-    // Validation: koi bhi galat ho to alert, aur booking/WhatsApp kuch nahi hoga.
     if (!customerName.trim()) {
       window.alert("Please enter your full name.");
       return;
@@ -243,58 +300,146 @@ export default function CarPage() {
     }
 
     const pickupLocation = PICKUP_LOCATION;
+    const cleanName = customerName.trim();
     const cleanPhone = phone.trim();
     const cleanEmail = email.trim();
 
-    // Popup ko user ke click ke foran khola jata hai, warna browser block kar deta hai.
-    const whatsappWindow = window.open("_blank");
-
     try {
       const saved = await api.createBooking({
-        customerName: customerName.trim(),
+        customerName: cleanName,
         phone: cleanPhone,
         email: cleanEmail,
         carId: car.id,
-        rentalType: type,
+        rentalType: selectedType,
         pickupDate: range.from,
         returnDate: range.to,
         pickupLocation,
       });
 
+      // Server par booking ban gayi, to cars aur bookings ka cache purana na rahe
+      queryClient.invalidateQueries({ queryKey: ["cars"] });
+      queryClient.invalidateQueries({ queryKey: ["bookings"] });
+
       const message = `Assalamualaikum Al Buraak! I submitted booking request ${saved.bookingId}.
-Name: ${customerName.trim()}
+
+CUSTOMER DETAILS
+Name: ${cleanName}
 Phone: ${cleanPhone}
 Email: ${cleanEmail || "Not provided"}
+
+CAR DETAILS
 Car: ${car.name}
+Category: ${car.category || "Not specified"}
 Color: ${car.color || "Not specified"}
-Type: ${self ? "Self drive" : "With driver"}
-Pickup: ${range.from}
-Return: ${range.to}
-Location: ${pickupLocation}
-Please confirm availability and final quote.`;
+Rental Type: ${self ? "Self Drive" : "With Driver"}
+
+BOOKING DETAILS
+Pickup Date: ${range.from}
+Return Date: ${range.to}
+Pickup Location: ${pickupLocation}
+Duration: ${days} day(s)
+
+BILL DETAILS
+Original Daily Rate: ${money(originalPrice)}
+Discount: ${discount}%
+Discounted Daily Rate: ${money(price)}
+Total Days: ${days}
+Total Bill: ${money(total)}
+
+Please confirm availability and booking details. Thank you!`;
 
       const whatsappNumber = String(
         settings.whatsapp || "923130446260"
       ).replace(/\D/g, "");
 
-      if (whatsappWindow) {
-        whatsappWindow.location.href =
-          `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`;
-      }
+      const waUrl =
+        `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`;
 
-      window.alert(
-        "Booking request saved. WhatsApp will open to send the details."
-      );
+      // Open WhatsApp in the same tab
+      window.location.href = waUrl;
     } catch (error) {
-      if (whatsappWindow) whatsappWindow.close();
       window.alert(error.message);
     }
   };
 
-  // Calendar: current month se shuru, arrows se aage navigate.
-  const viewDate = new Date(START_YEAR, START_MONTH + monthOffset, 1);
+  // Booking function (Email)
+  const startEmailBooking = () => {
+    if (!hasRentalOption || originalPrice <= 0) {
+      window.alert("No rental option is available for this car.");
+      return;
+    }
+
+    if (busy) {
+      window.alert(
+        "This car is already booked on some of your selected dates. Please choose other dates."
+      );
+      return;
+    }
+
+    const { customerName, phone, email } = customerDetails;
+
+    if (!customerName.trim()) {
+      window.alert("Please enter your full name.");
+      return;
+    }
+
+    if (!isValidPhone(phone)) {
+      window.alert("Please enter a valid mobile number.");
+      return;
+    }
+
+    if (email.trim() && !isValidEmail(email)) {
+      window.alert("Please enter a valid email address.");
+      return;
+    }
+
+    const message = `BOOKING REQUEST
+
+CUSTOMER DETAILS
+Name: ${customerName.trim()}
+Phone: ${phone.trim()}
+Email: ${email.trim() || "Not provided"}
+
+CAR DETAILS
+Car: ${car.name}
+Category: ${car.category || "Not specified"}
+Color: ${car.color || "Not specified"}
+Rental Type: ${self ? "Self Drive" : "With Driver"}
+
+BOOKING DETAILS
+Pickup Date: ${range.from}
+Return Date: ${range.to}
+Pickup Location: ${PICKUP_LOCATION}
+Duration: ${days} day(s)
+
+BILL DETAILS
+Original Daily Rate: ${money(originalPrice)}
+Discount: ${discount}%
+Discounted Daily Rate: ${money(price)}
+Total Days: ${days}
+Total Bill: ${money(total)}
+
+Please confirm availability and booking details.`;
+
+    const subject = `Booking Request - ${car.name}`;
+
+    const mailtoUrl = `mailto:alburakautos@gmail.com?subject=${encodeURIComponent(
+      subject
+    )}&body=${encodeURIComponent(message)}`;
+
+    window.location.href = mailtoUrl;
+  };
+
+  // Calendar
+  const viewDate = new Date(
+    START_YEAR,
+    START_MONTH + monthOffset,
+    1
+  );
+
   const y = viewDate.getFullYear();
   const m = viewDate.getMonth();
+
   const monthLabel = viewDate.toLocaleString("en-US", {
     month: "long",
     year: "numeric",
@@ -306,20 +451,31 @@ Please confirm availability and final quote.`;
   const cells = [];
 
   for (let i = 0; i < first; i++) {
-    cells.push(<div key={`b${i}`} className="day blank" />);
+    cells.push(
+      <div key={`b${i}`} className="day blank" />
+    );
   }
 
   for (let d = 1; d <= count; d++) {
     const key = iso(new Date(y, m, d));
 
-    const cls =
-      key < TODAY ? "past" : isBooked(car, key) ? "booked" : "free";
+    const booked = isBooked(car, key);
+
+    const cls = booked
+      ? "booked"
+      : key < TODAY
+        ? "past"
+        : "free";
 
     const picked =
       key >= range.from && key <= range.to ? " picked" : "";
 
     cells.push(
-      <div key={d} className={`day ${cls}${picked}`} title={fmtDate(key)}>
+      <div
+        key={d}
+        className={`day ${cls}${picked}`}
+        title={fmtDate(key)}
+      >
         {d}
       </div>
     );
@@ -357,6 +513,7 @@ Please confirm availability and final quote.`;
             {d}
           </div>
         ))}
+
         {cells}
       </div>
     </div>
@@ -368,7 +525,7 @@ Please confirm availability and final quote.`;
         <div className="wrap nav-in">
           <Link to="/" className="brand">
             <img
-              src="/assets/logo.png"
+              src="/assets/logo.webp"
               alt="Al Buraak logo"
               className="logo-img"
             />
@@ -388,10 +545,8 @@ Please confirm availability and final quote.`;
         </p>
 
         {/* CAR GALLERY */}
-
         <section className="car-hero">
           <div className="car-gallery">
-
             {/* MAIN IMAGE */}
             <div
               className="car-stage"
@@ -404,7 +559,7 @@ Please confirm availability and final quote.`;
                 alt={car.name}
                 draggable="false"
                 onError={(e) => {
-                  e.currentTarget.src = "/images/car.jpg";
+                  e.currentTarget.src = "/images/car.webp";
                 }}
               />
 
@@ -470,7 +625,7 @@ Please confirm availability and final quote.`;
               </li>
 
               <li>
-                Luggage<b>{car.bags} bags</b>
+                Category<b>{car.category}</b>
               </li>
 
               <li>
@@ -494,49 +649,95 @@ Please confirm availability and final quote.`;
           <div className="panel">
             <h2>Choose rental type</h2>
 
-            <div
-              className="seg"
-              role="group"
-              aria-label="Rental type"
-            >
-              <button
-                className={`seg-btn ${self ? "on" : ""}`}
-                aria-pressed={self}
-                onClick={() => setType("self")}
-              >
-                Self drive
-                <small>{money(car.self)} / day</small>
-              </button>
+            {hasRentalOption ? (
+              <div className="seg">
+                {selfAvailable && (
+                  <button
+                    type="button"
+                    className={`seg-btn ${self ? "on" : ""}`}
+                    aria-pressed={self}
+                    onClick={() => setType("self")}
+                  >
+                    Self drive
 
-              <button
-                className={`seg-btn ${!self ? "on" : ""}`}
-                aria-pressed={!self}
-                onClick={() => setType("driver")}
-              >
-                With driver
-                <small>{money(car.driver)} / day</small>
-              </button>
-            </div>
+                    {discount > 0 ? (
+                      <>
+                        <del>{money(car.self)}</del>
 
-            <ul className="opt-list">
-              {self ? (
-                <>
-                  <li>
-                    You drive. Driving license and CNIC required.
-                  </li>
-                  <li>
-                    Refundable security deposit at handover.
-                  </li>
-                </>
-              ) : (
-                <>
-                  <li>Driver included in the quote.</li>
-                  <li>
-                    Driver's food and rest time covered in the total.
-                  </li>
-                </>
-              )}
-            </ul>
+                        <strong>
+                          {money(
+                            Math.round(
+                              Number(car.self) -
+                              (Number(car.self) * discount) / 100
+                            )
+                          )}
+                        </strong>
+
+                        <small>{discount}% OFF / day</small>
+                      </>
+                    ) : (
+                      <small>{money(car.self)} / day</small>
+                    )}
+                  </button>
+                )}
+
+                {driverAvailable && (
+                  <button
+                    type="button"
+                    className={`seg-btn ${!self ? "on" : ""}`}
+                    aria-pressed={!self}
+                    onClick={() => setType("driver")}
+                  >
+                    With driver
+
+                    {discount > 0 ? (
+                      <>
+                        <del>{money(car.driver)}</del>
+
+                        <strong>
+                          {money(
+                            Math.round(
+                              Number(car.driver) -
+                              (Number(car.driver) * discount) / 100
+                            )
+                          )}
+                        </strong>
+
+                        <small>{discount}% OFF / day</small>
+                      </>
+                    ) : (
+                      <small>{money(car.driver)} / day</small>
+                    )}
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="avail-box busy">
+                This car is currently unavailable for rental.
+              </div>
+            )}
+
+            {hasRentalOption && (
+              <ul className="opt-list">
+                {self ? (
+                  <>
+                    <li>
+                      You drive. Driving license and CNIC required.
+                    </li>
+                    <li>
+                      Refundable security deposit at handover.
+                    </li>
+                  </>
+                ) : (
+                  <>
+                    <li>Driver included in the quote.</li>
+                    <li>
+                      Driver's food and rest time covered in the total.
+                    </li>
+                  </>
+                )}
+              </ul>
+            )}
 
             <h2>Your booking details</h2>
 
@@ -622,17 +823,40 @@ Please confirm availability and final quote.`;
             </div>
 
             <p className="total">
-              Estimated total: <b>{money(total)}</b> for{" "}
-              {days} day(s). Final quote is confirmed on WhatsApp.
+              Estimated total:{" "}
+              <b>
+                {hasRentalOption ? money(total) : "Not Available"}
+              </b>
+
+              {hasRentalOption && (
+                <> for {days} day(s). Final quote is confirmed on WhatsApp.</>
+              )}
             </p>
 
             <button
               className="btn btn-red btn-block"
               type="button"
               onClick={startBooking}
+              disabled={!hasRentalOption || busy}
             >
-              Book now on WhatsApp (
-              {self ? "self drive" : "with driver"})
+              {!hasRentalOption
+                ? "Currently Unavailable"
+                : busy
+                  ? "Unavailable on selected dates"
+                  : `Book now on WhatsApp (${self ? "self drive" : "with driver"})`}
+            </button>
+
+            <button
+              className="btn btn-black btn-block book-btn email-book-btns"
+              type="button"
+              onClick={startEmailBooking}
+              disabled={!hasRentalOption || busy}
+            >
+              {!hasRentalOption
+                ? "Currently Unavailable"
+                : busy
+                  ? "Unavailable to book"
+                  : `Book via Email (${self ? "self drive" : "with driver"})`}
             </button>
 
             <p className="fine">
@@ -666,7 +890,11 @@ Please confirm availability and final quote.`;
         </section>
 
         <p className="back-row">
-          <a className="btn btn-ghost" href="/#fleet" onClick={goToFleet}>
+          <a
+            className="btn btn-ghost"
+            href="/#fleet"
+            onClick={goToFleet}
+          >
             ← Back to all cars
           </a>
         </p>

@@ -1,5 +1,7 @@
+
 import { useEffect, useRef, useState } from "react";
 import { useOutletContext } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import { DEFAULT_IMG, money, statusToday } from "../lib/cars.js";
 import { api } from "../lib/api.js";
 
@@ -9,17 +11,20 @@ const MAX_SIZE = 5 * 1024 * 1024;
 const EMPTY_FORM = {
   name: "",
   seats: 5,
-  bags: 2,
+  category: "",
   trans: "Automatic",
   fuel: "Petrol",
   selfPrice: "",
   driverPrice: "",
+  discount: 0,
   color: "",
   desc: "",
 };
 
 export default function Cars() {
   const { cars, commit, notify } = useOutletContext();
+  const queryClient = useQueryClient();
+
   const [search, setSearch] = useState("");
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState(null);
@@ -28,8 +33,17 @@ export default function Cars() {
   const q = search.trim().toLowerCase();
 
   const list = cars.filter(
-    (c) => !q || c.name.toLowerCase().includes(q)
+    (c) =>
+      !q ||
+      c.name.toLowerCase().includes(q) ||
+      (c.category || "").toLowerCase().includes(q)
   );
+
+  // Refresh public pages cache
+  const refreshPublicCache = () => {
+    queryClient.invalidateQueries({ queryKey: ["cars"] });
+    queryClient.invalidateQueries({ queryKey: ["bookings"] });
+  };
 
   const openNew = () => {
     setEditing(null);
@@ -41,21 +55,31 @@ export default function Cars() {
     setFormOpen(true);
   };
 
+  // Delete car
   const remove = async (car) => {
     if (deletingId !== null) return;
 
-    if (!confirm(`Delete ${car.name}? Its bookings will be removed too.`))
+    if (!confirm(`Delete ${car.name}? Its bookings and Cloudinary images will also be removed.`)) {
       return;
+    }
 
     try {
       setDeletingId(car.id);
-      const ok = await commit(cars.filter((c) => c.id !== car.id));
-      if (ok) notify("Car deleted");
+
+      const ok = await commit(
+        cars.filter((c) => c.id !== car.id)
+      );
+
+      if (ok) {
+        refreshPublicCache();
+        notify("Car and associated images deleted");
+      }
     } finally {
       setDeletingId(null);
     }
   };
 
+  // Save car
   const saveCar = async (data) => {
     let next;
 
@@ -70,8 +94,9 @@ export default function Cars() {
     const ok = await commit(next);
 
     if (ok) {
+      refreshPublicCache();
       setFormOpen(false);
-      notify("Car saved");
+      notify("Car saved successfully");
     }
   };
 
@@ -124,9 +149,12 @@ export default function Cars() {
                     </td>
 
                     <td>
-                      <b> {c.name} {c.color ? `(${c.color})` : ""}</b>
+                      <b>
+                        {c.name} {c.color ? `(${c.color})` : ""}
+                      </b>
+
                       <small>
-                        {c.seats} seats · {c.bags} bags
+                        {c.seats} seats · {c.category || "Uncategorized"}
                         {c.color ? ` · ${c.color}` : ""}
                       </small>
                     </td>
@@ -139,9 +167,7 @@ export default function Cars() {
                     <td>{money(c.driver)}</td>
 
                     <td>
-                      <span
-                        className={`badge ${st.busy ? "busy" : "ok"}`}
-                      >
+                      <span className={`badge ${st.busy ? "busy" : "ok"}`}>
                         {st.label}
                       </span>
                     </td>
@@ -194,6 +220,8 @@ export default function Cars() {
   );
 }
 
+
+// Car Form
 function CarForm({ car, onCancel, onSave, notify }) {
   const dialogRef = useRef(null);
 
@@ -202,18 +230,19 @@ function CarForm({ car, onCancel, onSave, notify }) {
       ? {
           name: car.name,
           seats: car.seats,
-          bags: car.bags,
+          category: car.category || "",
           trans: car.trans,
           fuel: car.fuel,
           selfPrice: String(car.self),
           driverPrice: String(car.driver),
+          discount: String(car.discount ?? 0),
           color: car.color || "",
           desc: car.desc || "",
         }
       : EMPTY_FORM
   );
 
-  // Existing images load when editing a car.
+  // Store image URL and public_id together
   const [images, setImages] = useState(() => {
     if (!car) return [];
 
@@ -227,7 +256,14 @@ function CarForm({ car, onCancel, onSave, notify }) {
       allImages.unshift(car.img);
     }
 
-    return allImages.slice(0, MAX_IMAGES);
+    const existingIds = Array.isArray(car.cloudinaryPublicIds)
+      ? car.cloudinaryPublicIds
+      : [];
+
+    return allImages.slice(0, MAX_IMAGES).map((url, index) => ({
+      url,
+      public_id: existingIds[index] || "",
+    }));
   });
 
   const [uploading, setUploading] = useState(false);
@@ -248,7 +284,7 @@ function CarForm({ car, onCancel, onSave, notify }) {
     }));
   };
 
-  // Upload multiple images to Cloudinary through existing API.
+  // Upload multiple images
   const pickPhotos = async (e) => {
     const files = Array.from(e.target.files || []);
 
@@ -295,7 +331,10 @@ function CarForm({ car, onCancel, onSave, notify }) {
           throw new Error("Image upload failed");
         }
 
-        uploadedImages.push(result.url);
+        uploadedImages.push({
+          url: result.url,
+          public_id: result.public_id || "",
+        });
       }
 
       setImages((prev) =>
@@ -305,6 +344,7 @@ function CarForm({ car, onCancel, onSave, notify }) {
       notify(
         `${uploadedImages.length} image(s) uploaded successfully`
       );
+
     } catch (err) {
       notify(err.message || "Image upload failed", "err");
     } finally {
@@ -312,49 +352,73 @@ function CarForm({ car, onCancel, onSave, notify }) {
     }
   };
 
-  // Remove any image.
+  // Remove image from form
   const removeImage = (index) => {
-    setImages((prev) => prev.filter((_, i) => i !== index));
+    setImages((prev) =>
+      prev.filter((_, i) => i !== index)
+    );
   };
 
+  // Submit car
   const submit = async (e) => {
     e.preventDefault();
 
     if (uploading || saving) {
-      return notify("Please wait for the current action to finish", "err");
+      return notify(
+        "Please wait for the current action to finish",
+        "err"
+      );
     }
 
     const data = {
       name: v.name.trim(),
       seats: +v.seats,
-      bags: +v.bags,
+      category: v.category,
       trans: v.trans,
       fuel: v.fuel,
       self: +v.selfPrice,
       driver: +v.driverPrice,
+      discount: Number(v.discount),
       desc: v.desc.trim(),
       color: v.color.trim(),
 
-      // First image is the main image.
-      img: images[0] || DEFAULT_IMG,
+      // Image URLs
+      img: images[0]?.url || DEFAULT_IMG,
+      images: images.map((image) => image.url),
 
-      // All four images are saved in order.
-      images: [...images],
+      // Cloudinary IDs kept in the same order as images
+      cloudinaryPublicIds: images.map(
+        (image) => image.public_id || ""
+      ),
     };
 
     if (!data.name) {
       return notify("Car name is required", "err");
     }
 
-    if (!(data.self > 0) || !(data.driver > 0)) {
+    if (data.self < 0 || data.driver < 0) {
       return notify(
         "Enter valid prices for both rental types",
         "err"
       );
     }
 
-    if (!(data.seats > 0) || data.bags < 0) {
-      return notify("Check the seats and bags values", "err");
+    if (!(data.seats > 0) || !data.category) {
+      return notify(
+        "Please select a valid car category",
+        "err"
+      );
+    }
+
+    if (
+      !Number.isFinite(data.discount) ||
+      data.discount < 0 ||
+      data.discount > 100
+    ) {
+      return notify(
+        "Discount must be between 0 and 100%",
+        "err"
+      );
     }
 
     try {
@@ -375,6 +439,7 @@ function CarForm({ car, onCancel, onSave, notify }) {
       </h2>
 
       <form className="grid-form" onSubmit={submit}>
+
         {/* IMAGE UPLOAD SECTION */}
 
         <div className="full photo-box">
@@ -398,8 +463,6 @@ function CarForm({ car, onCancel, onSave, notify }) {
               </span>
             </div>
 
-            {/* Image previews */}
-
             {images.length > 0 ? (
               <div
                 style={{
@@ -412,7 +475,7 @@ function CarForm({ car, onCancel, onSave, notify }) {
               >
                 {images.map((image, index) => (
                   <div
-                    key={`${image}-${index}`}
+                    key={`${image.url}-${index}`}
                     style={{
                       position: "relative",
                       border: "1px solid #ddd",
@@ -422,7 +485,7 @@ function CarForm({ car, onCancel, onSave, notify }) {
                     }}
                   >
                     <img
-                      src={image}
+                      src={image.url}
                       alt={`Car view ${index + 1}`}
                       style={{
                         width: "100%",
@@ -488,8 +551,6 @@ function CarForm({ car, onCancel, onSave, notify }) {
                 </p>
               </div>
             )}
-
-            {/* Upload button */}
 
             <label
               className="btn btn-ghost file-btn"
@@ -562,16 +623,25 @@ function CarForm({ car, onCancel, onSave, notify }) {
         </label>
 
         <label>
-          Luggage bags
+          Car category
 
-          <input
-            type="number"
-            min="0"
-            max="20"
+          <select
+            value={v.category}
+            onChange={set("category")}
             required
-            value={v.bags}
-            onChange={set("bags")}
-          />
+          >
+            <option value="">Select Category</option>
+            <option value="Honda">Honda</option>
+            <option value="Toyota">Toyota</option>
+            <option value="Suzuki">Suzuki</option>
+            <option value="KIA">KIA</option>
+            <option value="Hyundai">Hyundai</option>
+            <option value="MG">MG</option>
+            <option value="Changan">Changan</option>
+            <option value="BMW">BMW</option>
+            <option value="Mercedes">Mercedes</option>
+            <option value="Other">Other</option>
+          </select>
         </label>
 
         <label>
@@ -617,7 +687,7 @@ function CarForm({ car, onCancel, onSave, notify }) {
 
           <input
             type="number"
-            min="1"
+            min="0"
             required
             value={v.selfPrice}
             onChange={set("selfPrice")}
@@ -629,11 +699,31 @@ function CarForm({ car, onCancel, onSave, notify }) {
 
           <input
             type="number"
-            min="1"
+            min="0"
             required
             value={v.driverPrice}
             onChange={set("driverPrice")}
           />
+        </label>
+
+        {/* DISCOUNT */}
+
+        <label className="full">
+          Discount (%)
+
+          <input
+            type="number"
+            min="0"
+            max="100"
+            step="1"
+            placeholder="e.g. 20"
+            value={v.discount}
+            onChange={set("discount")}
+          />
+
+          <small className="muted">
+            Enter 0 if no discount is available.
+          </small>
         </label>
 
         <label className="full">

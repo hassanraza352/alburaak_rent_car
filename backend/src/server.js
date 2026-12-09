@@ -15,9 +15,9 @@ import { requireAuth } from './middleware/auth.js';
 const app=express();
 const __dirname=path.dirname(fileURLToPath(import.meta.url));
 app.use(helmet({crossOriginResourcePolicy:{policy:'cross-origin'}}));
-//const origins=(process.env.CLIENT_URL||'http://localhost:5173').split(',').map(s=>s.trim());
-
 const origins=(process.env.CLIENT_URL||'http://localhost:5173').split(',').map(s=>s.trim());
+
+//const origins=('http://localhost:5173').split(',').map(s=>s.trim());
 app.use(cors({origin:(origin,cb)=>!origin||origins.includes(origin)?cb(null,true):cb(new Error('Origin not allowed by CORS')),credentials:true}));
 app.use(express.json({limit:'1mb'}));
 app.use('/uploads',express.static(path.resolve(__dirname,'../uploads')));
