@@ -377,7 +377,14 @@ Please confirm availability and booking details. Thank you!`;
   return (
     <div className="site">
       <div className={`loader ${loaderDone ? "done" : ""}`} id="loader" aria-hidden="true">
-        <img className="loader-logo" src="/assets/logo.webp" alt="" />
+       <img
+  className="loader-logo"
+  src="/assets/logo.webp"
+  alt="Al Buraak Logo"
+  fetchPriority="high"
+  loading="eager"
+  decoding="async"
+/>
         <div className="loader-road">
           <span className="loader-car">🚗</span>
         </div>
