@@ -363,42 +363,68 @@ Please confirm availability and booking details. Thank you!`;
   };
 
   // Booking function (Email)
-  const startEmailBooking = () => {
-    if (!hasRentalOption || originalPrice <= 0) {
-      window.alert("No rental option is available for this car.");
-      return;
-    }
+ 
+const startEmailBooking = async () => {
+  if (!hasRentalOption || originalPrice <= 0) {
+    window.alert("No rental option is available for this car.");
+    return;
+  }
 
-    if (busy) {
-      window.alert(
-        "This car is already booked on some of your selected dates. Please choose other dates."
-      );
-      return;
-    }
+  if (busy) {
+    window.alert(
+      "This car is already booked on some of your selected dates. Please choose other dates."
+    );
+    return;
+  }
 
-    const { customerName, phone, email } = customerDetails;
+  const { customerName, phone, email } = customerDetails;
 
-    if (!customerName.trim()) {
-      window.alert("Please enter your full name.");
-      return;
-    }
+  if (!customerName.trim()) {
+    window.alert("Please enter your full name.");
+    return;
+  }
 
-    if (!isValidPhone(phone)) {
-      window.alert("Please enter a valid mobile number.");
-      return;
-    }
+  if (!isValidPhone(phone)) {
+    window.alert("Please enter a valid mobile number.");
+    return;
+  }
 
-    if (email.trim() && !isValidEmail(email)) {
-      window.alert("Please enter a valid email address.");
-      return;
-    }
+  if (email.trim() && !isValidEmail(email)) {
+    window.alert("Please enter a valid email address.");
+    return;
+  }
 
-    const message = `BOOKING REQUEST
+  const cleanName = customerName.trim();
+  const cleanPhone = phone.trim();
+  const cleanEmail = email.trim();
+
+  const pickupLocation = PICKUP_LOCATION;
+
+  try {
+    // First create booking in database
+    const saved = await api.createBooking({
+      customerName: cleanName,
+      phone: cleanPhone,
+      email: cleanEmail,
+      carId: car.id,
+      rentalType: selectedType,
+      pickupDate: range.from,
+      returnDate: range.to,
+      pickupLocation,
+    });
+
+    // Refresh cars and bookings cache
+    queryClient.invalidateQueries({ queryKey: ["cars"] });
+    queryClient.invalidateQueries({ queryKey: ["bookings"] });
+
+    const message = `Assalamualaikum Al Buraak!
+
+I submitted booking request ${saved.bookingId}.
 
 CUSTOMER DETAILS
-Name: ${customerName.trim()}
-Phone: ${phone.trim()}
-Email: ${email.trim() || "Not provided"}
+Name: ${cleanName}
+Phone: ${cleanPhone}
+Email: ${cleanEmail || "Not provided"}
 
 CAR DETAILS
 Car: ${car.name}
@@ -409,7 +435,7 @@ Rental Type: ${self ? "Self Drive" : "With Driver"}
 BOOKING DETAILS
 Pickup Date: ${range.from}
 Return Date: ${range.to}
-Pickup Location: ${PICKUP_LOCATION}
+Pickup Location: ${pickupLocation}
 Duration: ${days} day(s)
 
 BILL DETAILS
@@ -419,16 +445,21 @@ Discounted Daily Rate: ${money(price)}
 Total Days: ${days}
 Total Bill: ${money(total)}
 
-Please confirm availability and booking details.`;
+Please confirm availability and booking details. Thank you!`;
 
-    const subject = `Booking Request - ${car.name}`;
+    const subject = `Booking Request ${saved.bookingId} - ${car.name}`;
 
-    const mailtoUrl = `mailto:alburakautos@gmail.com?subject=${encodeURIComponent(
-      subject
-    )}&body=${encodeURIComponent(message)}`;
+    const mailtoUrl =
+      `mailto:alburakautos@gmail.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(message)}`;
 
+    // Open email application
     window.location.href = mailtoUrl;
-  };
+
+  } catch (error) {
+    window.alert(error.message);
+  }
+};
+
 
   // Calendar
   const viewDate = new Date(

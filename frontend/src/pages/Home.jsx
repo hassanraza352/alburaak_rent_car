@@ -128,55 +128,78 @@ export default function Home() {
   const isBusy = (car) =>
     car ? overlaps(car, range.from, range.to) : false;
 
-  const startEmailBooking = (car, rentalType) => {
-    if (!car) {
-      window.alert("Please select a car.");
-      return;
-    }
+ 
+const startEmailBooking = async (car, rentalType) => {
+  if (!car) {
+    window.alert("Please select a car.");
+    return;
+  }
 
-    const { customerName, phone, email } = customerDetails;
+  const { customerName, phone, email } = customerDetails;
 
-    if (!customerName.trim()) {
-      window.alert("Please enter your full name.");
-      return;
-    }
+  if (!customerName.trim()) {
+    window.alert("Please enter your full name.");
+    return;
+  }
 
-    if (!isValidPhone(phone)) {
-      window.alert("Please enter a valid mobile number.");
-      return;
-    }
+  if (!isValidPhone(phone)) {
+    window.alert("Please enter a valid mobile number.");
+    return;
+  }
 
-    if (email.trim() && !isValidEmail(email)) {
-      window.alert("Please enter a valid email address.");
-      return;
-    }
+  if (email.trim() && !isValidEmail(email)) {
+    window.alert("Please enter a valid email address.");
+    return;
+  }
 
-    if (overlaps(car, range.from, range.to)) {
-      window.alert(
-        "This car is already booked for the selected dates. Please choose different dates or another car."
-      );
-      return;
-    }
+  if (overlaps(car, range.from, range.to)) {
+    window.alert(
+      "This car is already booked for the selected dates. Please choose different dates or another car."
+    );
+    return;
+  }
 
-    const originalPrice =
-      Number(rentalType === "self" ? car.self : car.driver) || 0;
+  const originalPrice =
+    Number(rentalType === "self" ? car.self : car.driver) || 0;
 
-    if (originalPrice <= 0) {
-      window.alert("This rental option is unavailable.");
-      return;
-    }
+  if (originalPrice <= 0) {
+    window.alert("This rental option is unavailable.");
+    return;
+  }
 
-    const discount = Math.min(100, Math.max(0, Number(car.discount) || 0));
+  const discount = Math.min(100, Math.max(0, Number(car.discount) || 0));
 
-    const price = Math.round(originalPrice - (originalPrice * discount) / 100);
+  const price = Math.round(
+    originalPrice - (originalPrice * discount) / 100
+  );
 
-    const days = (new Date(range.to) - new Date(range.from)) / 86400000 + 1;
+  const days =
+    (new Date(range.to) - new Date(range.from)) / 86400000 + 1;
 
-    const total = price * days;
+  const total = price * days;
 
-    const type = rentalType === "self" ? "Self Drive" : "With Driver";
+  const type = rentalType === "self" ? "Self Drive" : "With Driver";
 
-    const message = `BOOKING REQUEST
+  try {
+    // Create booking in database first
+    const saved = await api.createBooking({
+      customerName: customerName.trim(),
+      phone: phone.trim(),
+      email: email.trim(),
+      carId: car.id,
+      rentalType,
+      pickupDate: range.from,
+      returnDate: range.to,
+      pickupLocation: PICKUP_LOCATION,
+    });
+
+    // Refresh cached data
+    queryClient.invalidateQueries({ queryKey: ["cars"] });
+    queryClient.invalidateQueries({ queryKey: ["bookings"] });
+
+    const message = `Assalamualaikum Al Buraak!
+
+I submitted booking request ${saved.bookingId}.
 
 CUSTOMER DETAILS
 Name: ${customerName.trim()}
@@ -202,16 +225,20 @@ Discounted Daily Rate: ${money(price)}
 Total Days: ${days}
 Total Bill: ${money(total)}
 
-Please confirm availability and booking details.`;
+Please confirm availability and booking details. Thank you!`;
 
-    const subject = `Booking Request - ${car.name}`;
+    const subject = `Booking Request ${saved.bookingId} - ${car.name}`;
 
     const mailtoUrl = `mailto:alburakautos@gmail.com?subject=${encodeURIComponent(
       subject
     )}&body=${encodeURIComponent(message)}`;
 
     window.location.href = mailtoUrl;
-  };
+
+  } catch (error) {
+    window.alert(error.message);
+  }
+};
 
   const startBooking = async (car, rentalType) => {
     if (!car) return;
